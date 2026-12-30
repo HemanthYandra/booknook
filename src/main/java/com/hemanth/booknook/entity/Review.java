@@ -1,6 +1,7 @@
 package com.hemanth.booknook.entity;
 
 import jakarta.persistence.*;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 @Entity
 @Table(name = "reviews", uniqueConstraints = @UniqueConstraint(columnNames = { "user_id", "book_id" }))
@@ -10,6 +11,7 @@ public class Review {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @JsonIgnoreProperties({ "email", "role" })
     @ManyToOne(optional = false)
     @JoinColumn(name = "user_id")
     private User user;
