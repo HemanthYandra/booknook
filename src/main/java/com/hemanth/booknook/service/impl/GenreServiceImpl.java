@@ -24,9 +24,10 @@ public class GenreServiceImpl implements GenreService {
 
     @Override
     public Genre addGenre(GenreModel model) {
-        genreRepository.findByNameIgnoreCase(model.getName()).ifPresent(g -> {
-            throw new ConflictException("Genre already exists: " + model.getName());
+        String normalized = model.getName().trim();
+        genreRepository.findByNameIgnoreCase(normalized).ifPresent(g -> {
+            throw new ConflictException("Genre already exists: " + normalized);
         });
-        return genreRepository.save(new Genre(model.getName().trim()));
+        return genreRepository.save(new Genre(normalized));
     }
 }

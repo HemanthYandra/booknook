@@ -23,7 +23,7 @@ public class Review {
     @Column(nullable = false)
     private Integer rating; // 1 to 5
 
-    @Column(length = 1000)
+    @Column(columnDefinition = "TEXT")
     private String comment;
 
     public Review() {

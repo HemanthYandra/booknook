@@ -4,20 +4,20 @@ A backend application built using Java, Spring Boot, Spring Data JPA, Spring Sec
 
 ## Features
 
-- Add, retrieve, update, and delete books linked to genres
+- Add, retrieve, update, and delete books linked to genres (with single batch genre lookup and creation)
 - JWT-based authentication and role-based access control (`ADMIN` and `READER`)
 - Personal reading lists with `READING` and `FINISHED` status tracking
-- Book reviews (1–5 rating and comment) with automatic `averageRating` recalculation
-- Input validation using Jakarta Validation
-- Centralized exception handling using `ResponseEntityExceptionHandler` and SLF4J logging
-- Service-layer unit testing with JUnit 5 and Mockito
+- Book reviews (1–5 rating and `TEXT` comment) with automatic `averageRating` recalculation and `404` checks for missing books
+- Input validation using Jakarta Validation (`@Valid`, `@NotBlank`, `@Size`) with whitespace normalization
+- Centralized exception handling using `ResponseEntityExceptionHandler` (including `DataIntegrityViolationException` → `409 Conflict`) and SLF4J logging
+- Service-layer unit testing with JUnit 5 and Mockito (12 passing tests)
 - Interactive API documentation using Swagger UI with JWT Bearer support
-- MySQL database integration
+- MySQL database integration with `TEXT` columns for long book descriptions and review comments
 
 ## Tech Stack
 
 - **Language:** Java 21
-- **Framework:** Spring Boot 4.2.1
+- **Framework:** Spring Boot 3.3.1
 - **Security:** Spring Security & JWT (`jjwt` 0.12.6)
 - **Database:** MySQL
 - **ORM:** Spring Data JPA / Hibernate
@@ -68,13 +68,13 @@ booknook/
 ### Books & Genres
 | Method | Endpoint | Access | Description |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/books` | Authenticated | Get all books |
+| `GET` | `/books` | Authenticated | Get all books (supports `title`, `author`, `genre`, `rating` query params) |
 | `GET` | `/books/{id}` | Authenticated | Get book by ID (includes `averageRating`) |
-| `POST` | `/books` | `ADMIN` | Add a new book |
+| `POST` | `/books` | `ADMIN` | Add a new book (resolves genres in batch) |
 | `PUT` | `/books/{id}` | `ADMIN` | Update a book |
-| `DELETE` | `/books/{id}` | `ADMIN` | Delete a book |
+| `DELETE` | `/books/{id}` | `ADMIN` | Delete a book and its reviews / reading list entries |
 | `GET` | `/genres` | Authenticated | Get all genres |
-| `POST` | `/genres` | `ADMIN` | Add a new genre |
+| `POST` | `/genres` | `ADMIN` | Add a new genre (trimmed before duplicate check) |
 
 ### Reading List (Authenticated)
 | Method | Endpoint | Description |
@@ -86,7 +86,7 @@ booknook/
 ### Reviews (Authenticated)
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
-| `GET` | `/books/{bookId}/reviews` | List all reviews for a book |
+| `GET` | `/books/{bookId}/reviews` | List all reviews for a book (`404` if book does not exist) |
 | `POST` | `/books/{bookId}/reviews` | Post a review (1–5 rating; recalculates `averageRating`) |
 
 ## Review JSON Example
@@ -100,14 +100,14 @@ booknook/
 
 ## Validation & Error Handling
 
-The application validates incoming requests and handles errors centrally, returning structured JSON responses for:
+The application validates incoming requests (`@NotBlank`, `@Size` limits matching DB column lengths) and handles errors centrally, returning structured JSON responses for:
 - Missing or invalid fields (`400 Bad Request`)
 - Malformed JSON or type mismatches (`400 Bad Request`)
-- Missing or invalid JWT tokens (`401 Unauthorized`)
+- Missing or invalid JWT tokens (`401 Unauthorized` via `HttpStatusEntryPoint`)
 - Insufficient role permissions (`403 Forbidden`)
 - Resource not found (`404 Not Found`)
 - Unsupported HTTP methods (`405 Method Not Allowed`)
-- Duplicate resources such as existing genres (`409 Conflict`)
+- Duplicate resources or database constraint violations (`409 Conflict` via `ConflictException` and `DataIntegrityViolationException`)
 
 ## Setup and Installation
 
@@ -120,6 +120,13 @@ cd booknook
 ### 2. Create MySQL database
 ```sql
 CREATE DATABASE booknook;
+```
+
+If upgrading an existing database created before the `TEXT` column changes:
+```sql
+USE booknook;
+ALTER TABLE books MODIFY COLUMN description TEXT;
+ALTER TABLE reviews MODIFY COLUMN comment TEXT;
 ```
 
 ### 3. Configure environment variables
@@ -170,7 +177,7 @@ To test protected endpoints, log in via `POST /auth/login`, copy the JWT token, 
 ## Future Improvements
 
 - Pagination and sorting for book listings
-- Search and filtering by title, author, and genre
+- Combine multiple filters (e.g., author + genre + minimum rating in one query)
 - Containerization with Docker and deployment to a cloud platform
 
 ## Author

@@ -2,19 +2,22 @@ package com.hemanth.booknook.service.impl;
 
 import com.hemanth.booknook.entity.Book;
 import com.hemanth.booknook.entity.Genre;
+import com.hemanth.booknook.exception.NotFoundException;
 import com.hemanth.booknook.model.BookModel;
 import com.hemanth.booknook.repository.BookRepository;
 import com.hemanth.booknook.repository.GenreRepository;
 import com.hemanth.booknook.repository.ReadingListRepository;
 import com.hemanth.booknook.repository.ReviewRepository;
 import com.hemanth.booknook.service.BookService;
-import com.hemanth.booknook.exception.NotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 public class BookServiceImpl implements BookService {
@@ -91,14 +94,36 @@ public class BookServiceImpl implements BookService {
     }
 
     private Set<Genre> resolveGenres(Set<String> genreNames) {
-        Set<Genre> genres = new HashSet<>();
-        if (genreNames == null)
-            return genres;
-        for (String name : genreNames) {
-            Genre genre = genreRepository.findByNameIgnoreCase(name.trim())
-                    .orElseGet(() -> genreRepository.save(new Genre(name.trim())));
-            genres.add(genre);
+        if (genreNames == null || genreNames.isEmpty()) {
+            return new HashSet<>();
         }
-        return genres;
+
+        Set<String> normalized = genreNames.stream()
+                .filter(name -> name != null && !name.isBlank())
+                .map(String::trim)
+                .collect(Collectors.toSet());
+
+        if (normalized.isEmpty()) {
+            return new HashSet<>();
+        }
+
+        List<Genre> existingGenres = genreRepository.findByNameInIgnoreCase(normalized);
+        Map<String, Genre> existingByLowerName = existingGenres.stream()
+                .collect(Collectors.toMap(
+                        g -> g.getName().toLowerCase(),
+                        Function.identity(),
+                        (a, b) -> a));
+
+        List<Genre> toCreate = normalized.stream()
+                .filter(name -> !existingByLowerName.containsKey(name.toLowerCase()))
+                .map(Genre::new)
+                .toList();
+
+        Set<Genre> result = new HashSet<>(existingGenres);
+        if (!toCreate.isEmpty()) {
+            result.addAll(genreRepository.saveAll(toCreate));
+        }
+
+        return result;
     }
 }

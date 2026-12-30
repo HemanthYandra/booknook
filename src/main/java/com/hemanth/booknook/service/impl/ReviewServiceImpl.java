@@ -60,6 +60,9 @@ public class ReviewServiceImpl implements ReviewService {
 
     @Override
     public List<Review> getReviewsForBook(Long bookId) {
+        if (!bookRepository.existsById(bookId)) {
+            throw new NotFoundException("Book not found with id: " + bookId);
+        }
         return reviewRepository.findByBookId(bookId);
     }
 

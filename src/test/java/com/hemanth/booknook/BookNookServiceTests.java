@@ -1,11 +1,13 @@
 package com.hemanth.booknook;
 
 import com.hemanth.booknook.entity.Book;
+import com.hemanth.booknook.entity.Genre;
 import com.hemanth.booknook.entity.Review;
 import com.hemanth.booknook.entity.User;
 import com.hemanth.booknook.exception.ConflictException;
 import com.hemanth.booknook.exception.NotFoundException;
 import com.hemanth.booknook.model.BookModel;
+import com.hemanth.booknook.model.GenreModel;
 import com.hemanth.booknook.model.ReviewModel;
 import com.hemanth.booknook.model.UserModel;
 import com.hemanth.booknook.repository.BookRepository;
@@ -15,6 +17,7 @@ import com.hemanth.booknook.repository.ReviewRepository;
 import com.hemanth.booknook.repository.UserRepository;
 import com.hemanth.booknook.service.JwtService;
 import com.hemanth.booknook.service.impl.BookServiceImpl;
+import com.hemanth.booknook.service.impl.GenreServiceImpl;
 import com.hemanth.booknook.service.impl.ReviewServiceImpl;
 import com.hemanth.booknook.service.impl.UserServiceImpl;
 import org.junit.jupiter.api.Test;
@@ -26,9 +29,11 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -51,6 +56,8 @@ class BookNookServiceTests {
 
     @InjectMocks
     private BookServiceImpl bookService;
+    @InjectMocks
+    private GenreServiceImpl genreService;
     @InjectMocks
     private UserServiceImpl userService;
     @InjectMocks
@@ -172,5 +179,50 @@ class BookNookServiceTests {
         verify(reviewRepository, never()).deleteAll(any());
         verify(readingListRepository, never()).deleteByBookId(any());
         verify(bookRepository, never()).delete(any());
+    }
+
+    // 9. Padded duplicate genre name is trimmed before duplicate check
+    @Test
+    void addGenre_paddedDuplicate_throwsConflictException() {
+        GenreModel model = new GenreModel();
+        model.setName("  Fantasy  ");
+
+        when(genreRepository.findByNameIgnoreCase("Fantasy")).thenReturn(Optional.of(new Genre("Fantasy")));
+
+        assertThrows(ConflictException.class, () -> genreService.addGenre(model));
+        verify(genreRepository, never()).save(any(Genre.class));
+    }
+
+    // 10. Getting reviews for a missing book throws NotFoundException
+    @Test
+    void getReviewsForBook_missingBook_throwsNotFoundException() {
+        when(bookRepository.existsById(99L)).thenReturn(false);
+
+        assertThrows(NotFoundException.class, () -> reviewService.getReviewsForBook(99L));
+        verify(reviewRepository, never()).findByBookId(any());
+    }
+
+    // 11. Resolving genres uses a single batch lookup and batch save
+    @Test
+    void addBook_resolvesGenresInBatch() {
+        BookModel model = new BookModel();
+        model.setTitle("Dune");
+        model.setAuthor("Frank Herbert");
+        model.setGenres(Set.of("Sci-Fi", " Classic "));
+
+        Genre existing = new Genre("Sci-Fi");
+        when(genreRepository.findByNameInIgnoreCase(Set.of("Sci-Fi", "Classic")))
+                .thenReturn(List.of(existing));
+        when(genreRepository.saveAll(anyList()))
+                .thenAnswer(inv -> inv.getArgument(0));
+        when(bookRepository.save(any(Book.class)))
+                .thenAnswer(inv -> inv.getArgument(0));
+
+        Book saved = bookService.addBook(model);
+
+        assertEquals(2, saved.getGenres().size());
+        verify(genreRepository, times(1)).findByNameInIgnoreCase(Set.of("Sci-Fi", "Classic"));
+        verify(genreRepository, times(1)).saveAll(anyList());
+        verify(genreRepository, never()).findByNameIgnoreCase(anyString());
     }
 }
