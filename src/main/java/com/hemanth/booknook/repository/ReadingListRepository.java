@@ -9,4 +9,6 @@ public interface ReadingListRepository extends JpaRepository<ReadingList, Long> 
     List<ReadingList> findByUserId(Long userId);
 
     Optional<ReadingList> findByUserIdAndBookId(Long userId, Long bookId);
+
+    void deleteByBookId(Long bookId);
 }

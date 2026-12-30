@@ -9,6 +9,7 @@ import com.hemanth.booknook.repository.ReviewRepository;
 import com.hemanth.booknook.repository.UserRepository;
 import com.hemanth.booknook.service.ReviewService;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
@@ -29,6 +30,7 @@ public class ReviewServiceImpl implements ReviewService {
     }
 
     @Override
+    @Transactional
     public Review addReview(String userEmail, Long bookId, ReviewModel model) {
         if (model.getRating() == null || model.getRating() < 1 || model.getRating() > 5) {
             throw new RuntimeException("Rating must be between 1 and 5");
