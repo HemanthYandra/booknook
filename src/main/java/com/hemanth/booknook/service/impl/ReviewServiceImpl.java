@@ -3,6 +3,8 @@ package com.hemanth.booknook.service.impl;
 import com.hemanth.booknook.entity.Book;
 import com.hemanth.booknook.entity.Review;
 import com.hemanth.booknook.entity.User;
+import com.hemanth.booknook.exception.ConflictException;
+import com.hemanth.booknook.exception.NotFoundException;
 import com.hemanth.booknook.model.ReviewModel;
 import com.hemanth.booknook.repository.BookRepository;
 import com.hemanth.booknook.repository.ReviewRepository;
@@ -33,16 +35,16 @@ public class ReviewServiceImpl implements ReviewService {
     @Transactional
     public Review addReview(String userEmail, Long bookId, ReviewModel model) {
         if (model.getRating() == null || model.getRating() < 1 || model.getRating() > 5) {
-            throw new RuntimeException("Rating must be between 1 and 5");
+            throw new IllegalArgumentException("Rating must be between 1 and 5");
         }
 
         User user = userRepository.findByEmail(userEmail)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new NotFoundException("User not found"));
         Book book = bookRepository.findById(bookId)
-                .orElseThrow(() -> new RuntimeException("Book not found with id: " + bookId));
+                .orElseThrow(() -> new NotFoundException("Book not found with id: " + bookId));
 
         if (reviewRepository.findByUserIdAndBookId(user.getId(), bookId).isPresent()) {
-            throw new RuntimeException("You have already reviewed this book");
+            throw new ConflictException("You have already reviewed this book");
         }
 
         Review review = new Review();

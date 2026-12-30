@@ -1,6 +1,8 @@
 package com.hemanth.booknook.service.impl;
 
 import com.hemanth.booknook.entity.User;
+import com.hemanth.booknook.exception.ConflictException;
+import com.hemanth.booknook.exception.UnauthorizedException;
 import com.hemanth.booknook.model.LoginModel;
 import com.hemanth.booknook.model.UserModel;
 import com.hemanth.booknook.repository.UserRepository;
@@ -25,7 +27,7 @@ public class UserServiceImpl implements UserService {
     @Override
     public User register(UserModel model) {
         if (userRepository.findByEmail(model.getEmail()).isPresent()) {
-            throw new RuntimeException("Email is already registered: " + model.getEmail());
+            throw new ConflictException("Email already registered");
         }
 
         User user = new User();
@@ -39,10 +41,10 @@ public class UserServiceImpl implements UserService {
     @Override
     public String login(LoginModel model) {
         User user = userRepository.findByEmail(model.getEmail())
-                .orElseThrow(() -> new RuntimeException("Invalid email or password"));
+                .orElseThrow(() -> new UnauthorizedException("Invalid email or password"));
 
         if (!passwordEncoder.matches(model.getPassword(), user.getPassword())) {
-            throw new RuntimeException("Invalid email or password");
+            throw new UnauthorizedException("Invalid email or password");
         }
 
         return jwtService.generateToken(user.getEmail(), user.getRole());

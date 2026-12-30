@@ -8,6 +8,7 @@ import com.hemanth.booknook.repository.GenreRepository;
 import com.hemanth.booknook.repository.ReadingListRepository;
 import com.hemanth.booknook.repository.ReviewRepository;
 import com.hemanth.booknook.service.BookService;
+import com.hemanth.booknook.exception.NotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -54,7 +55,7 @@ public class BookServiceImpl implements BookService {
     @Override
     public Book getBookById(Long id) {
         return bookRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Book not found with id: " + id));
+                .orElseThrow(() -> new NotFoundException("Book not found with id: " + id));
     }
 
     @Override
@@ -83,7 +84,7 @@ public class BookServiceImpl implements BookService {
     @Transactional
     public void deleteBook(Long id) {
         Book book = bookRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Book not found with id: " + id));
+                .orElseThrow(() -> new NotFoundException("Book not found with id: " + id));
         reviewRepository.deleteAll(reviewRepository.findByBookId(id));
         readingListRepository.deleteByBookId(id);
         bookRepository.delete(book);

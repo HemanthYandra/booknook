@@ -3,6 +3,7 @@ package com.hemanth.booknook.service.impl;
 import com.hemanth.booknook.entity.Book;
 import com.hemanth.booknook.entity.ReadingList;
 import com.hemanth.booknook.entity.User;
+import com.hemanth.booknook.exception.NotFoundException;
 import com.hemanth.booknook.repository.BookRepository;
 import com.hemanth.booknook.repository.ReadingListRepository;
 import com.hemanth.booknook.repository.UserRepository;
@@ -37,12 +38,12 @@ public class ReadingListServiceImpl implements ReadingListService {
     public ReadingList addOrUpdateStatus(String userEmail, Long bookId, String status) {
         String normalized = status.trim().toUpperCase();
         if (!normalized.equals("READING") && !normalized.equals("FINISHED")) {
-            throw new RuntimeException("Status must be READING or FINISHED");
+            throw new IllegalArgumentException("Status must be READING or FINISHED");
         }
 
         User user = findUserByEmail(userEmail);
         Book book = bookRepository.findById(bookId)
-                .orElseThrow(() -> new RuntimeException("Book not found with id: " + bookId));
+                .orElseThrow(() -> new NotFoundException("Book not found with id: " + bookId));
 
         ReadingList entry = readingListRepository.findByUserIdAndBookId(user.getId(), bookId)
                 .orElseGet(() -> {
@@ -60,12 +61,12 @@ public class ReadingListServiceImpl implements ReadingListService {
     public void removeBook(String userEmail, Long bookId) {
         User user = findUserByEmail(userEmail);
         ReadingList entry = readingListRepository.findByUserIdAndBookId(user.getId(), bookId)
-                .orElseThrow(() -> new RuntimeException("Book is not in your reading list"));
+                .orElseThrow(() -> new NotFoundException("Book is not in your reading list"));
         readingListRepository.delete(entry);
     }
 
     private User findUserByEmail(String email) {
         return userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new NotFoundException("User not found"));
     }
 }
