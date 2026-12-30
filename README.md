@@ -28,6 +28,7 @@ booknook/
 │   │   │   ├── config/        # JwtAuthFilter, WebSecurityConfig
 │   │   │   ├── controller/    # Auth, Book, Genre, ReadingList, Review controllers
 │   │   │   ├── entity/        # User, Book, Genre, ReadingList, Review entities
+│   │   │   ├── exception/     # Custom exceptions and global error handler
 │   │   │   ├── model/         # Request DTOs with validation
 │   │   │   ├── repository/    # Spring Data JPA repositories
 │   │   │   └── service/       # Interfaces, JwtService, and service implementations
