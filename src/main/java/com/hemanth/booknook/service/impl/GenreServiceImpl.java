@@ -1,0 +1,31 @@
+package com.hemanth.booknook.service.impl;
+
+import com.hemanth.booknook.entity.Genre;
+import com.hemanth.booknook.model.GenreModel;
+import com.hemanth.booknook.repository.GenreRepository;
+import com.hemanth.booknook.service.GenreService;
+import org.springframework.stereotype.Service;
+import java.util.List;
+
+@Service
+public class GenreServiceImpl implements GenreService {
+
+    private final GenreRepository genreRepository;
+
+    public GenreServiceImpl(GenreRepository genreRepository) {
+        this.genreRepository = genreRepository;
+    }
+
+    @Override
+    public List<Genre> getAllGenres() {
+        return genreRepository.findAll();
+    }
+
+    @Override
+    public Genre addGenre(GenreModel model) {
+        genreRepository.findByNameIgnoreCase(model.getName()).ifPresent(g -> {
+            throw new RuntimeException("Genre already exists: " + model.getName());
+        });
+        return genreRepository.save(new Genre(model.getName().trim()));
+    }
+}
