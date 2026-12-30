@@ -3,11 +3,14 @@ package com.hemanth.booknook;
 import com.hemanth.booknook.entity.Book;
 import com.hemanth.booknook.entity.Review;
 import com.hemanth.booknook.entity.User;
+import com.hemanth.booknook.exception.ConflictException;
+import com.hemanth.booknook.exception.NotFoundException;
 import com.hemanth.booknook.model.BookModel;
 import com.hemanth.booknook.model.ReviewModel;
 import com.hemanth.booknook.model.UserModel;
 import com.hemanth.booknook.repository.BookRepository;
 import com.hemanth.booknook.repository.GenreRepository;
+import com.hemanth.booknook.repository.ReadingListRepository;
 import com.hemanth.booknook.repository.ReviewRepository;
 import com.hemanth.booknook.repository.UserRepository;
 import com.hemanth.booknook.service.JwtService;
@@ -40,6 +43,8 @@ class BookNookServiceTests {
     @Mock
     private ReviewRepository reviewRepository;
     @Mock
+    private ReadingListRepository readingListRepository;
+    @Mock
     private PasswordEncoder passwordEncoder;
     @Mock
     private JwtService jwtService;
@@ -66,18 +71,18 @@ class BookNookServiceTests {
         verify(bookRepository).save(any(Book.class));
     }
 
-    // 2. Asking for a missing book gives a clear error
+    // 2. Asking for a missing book throws NotFoundException
     @Test
-    void getBookById_missingBook_throwsError() {
+    void getBookById_missingBook_throwsNotFoundException() {
         when(bookRepository.findById(99L)).thenReturn(Optional.empty());
 
-        RuntimeException ex = assertThrows(RuntimeException.class, () -> bookService.getBookById(99L));
+        NotFoundException ex = assertThrows(NotFoundException.class, () -> bookService.getBookById(99L));
         assertTrue(ex.getMessage().contains("Book not found"));
     }
 
-    // 3. Signing up with a used email is rejected
+    // 3. Signing up with a used email throws ConflictException
     @Test
-    void register_usedEmail_throwsError() {
+    void register_usedEmail_throwsConflictException() {
         UserModel model = new UserModel();
         model.setName("Hemanth");
         model.setEmail("hemanth@example.com");
@@ -85,21 +90,21 @@ class BookNookServiceTests {
 
         when(userRepository.findByEmail("hemanth@example.com")).thenReturn(Optional.of(new User()));
 
-        assertThrows(RuntimeException.class, () -> userService.register(model));
+        assertThrows(ConflictException.class, () -> userService.register(model));
     }
 
-    // 4. A rating of 6 is rejected
+    // 4. A rating of 6 throws IllegalArgumentException
     @Test
-    void addReview_ratingSix_throwsError() {
+    void addReview_ratingSix_throwsIllegalArgumentException() {
         ReviewModel model = new ReviewModel();
         model.setRating(6);
 
-        assertThrows(RuntimeException.class, () -> reviewService.addReview("hemanth@example.com", 1L, model));
+        assertThrows(IllegalArgumentException.class, () -> reviewService.addReview("hemanth@example.com", 1L, model));
     }
 
-    // 5. A second review of the same book is rejected
+    // 5. A second review of the same book throws ConflictException
     @Test
-    void addReview_duplicateReview_throwsError() {
+    void addReview_duplicateReview_throwsConflictException() {
         User user = new User();
         user.setId(1L);
         Book book = new Book();
@@ -111,7 +116,7 @@ class BookNookServiceTests {
         when(bookRepository.findById(1L)).thenReturn(Optional.of(book));
         when(reviewRepository.findByUserIdAndBookId(1L, 1L)).thenReturn(Optional.of(new Review()));
 
-        assertThrows(RuntimeException.class, () -> reviewService.addReview("hemanth@example.com", 1L, model));
+        assertThrows(ConflictException.class, () -> reviewService.addReview("hemanth@example.com", 1L, model));
     }
 
     // 6. The average of ratings 4 and 5 is 4.5
@@ -138,5 +143,34 @@ class BookNookServiceTests {
         reviewService.addReview("reader2@example.com", 1L, model);
 
         assertEquals(4.5, book.getAverageRating());
+    }
+
+    // 7. Deleting a book removes its reviews, reading list entries, and the book
+    // itself
+    @Test
+    void deleteBook_existingBook_deletesRelatedDataAndBook() {
+        Book book = new Book();
+        book.setId(1L);
+        List<Review> reviews = List.of(new Review());
+
+        when(bookRepository.findById(1L)).thenReturn(Optional.of(book));
+        when(reviewRepository.findByBookId(1L)).thenReturn(reviews);
+
+        bookService.deleteBook(1L);
+
+        verify(reviewRepository).deleteAll(reviews);
+        verify(readingListRepository).deleteByBookId(1L);
+        verify(bookRepository).delete(book);
+    }
+
+    // 8. Deleting a missing book throws NotFoundException
+    @Test
+    void deleteBook_missingBook_throwsNotFoundException() {
+        when(bookRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThrows(NotFoundException.class, () -> bookService.deleteBook(99L));
+        verify(reviewRepository, never()).deleteAll(any());
+        verify(readingListRepository, never()).deleteByBookId(any());
+        verify(bookRepository, never()).delete(any());
     }
 }
