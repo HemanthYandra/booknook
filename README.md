@@ -1,22 +1,31 @@
-# BookNook API
+# BookNook REST API
 
-A RESTful Spring Boot backend for tracking books, managing personal reading lists, and posting reviews with automatic average rating calculation.
+A backend application built using Java, Spring Boot, Spring Data JPA, Spring Security, and MySQL to manage books, genres, personal reading lists, and reviews through RESTful APIs.
 
 ## Features
 
-- **Books & Genres Catalog**: Create, read, update, and delete books linked to genres.
-- **JWT Authentication & Role-Based Access**: User registration (`READER` role), login with JWT tokens, and `ADMIN`-only access for modifying books and genres.
-- **Personal Reading Lists**: Track books with `READING` or `FINISHED` status.
-- **Reviews & Average Ratings**: Authenticated users can post one review (1–5 rating and comment) per book, and the book's `averageRating` recalculates automatically.
-- **Unit Tested**: Service-layer unit tests written with JUnit 5 and Mockito.
+- Add, retrieve, update, and delete books linked to genres
+- JWT-based authentication and role-based access control (`ADMIN` and `READER`)
+- Personal reading lists with `READING` and `FINISHED` status tracking
+- Book reviews (1–5 rating and comment) with automatic `averageRating` recalculation
+- Input validation using Jakarta Validation
+- Centralized exception handling using `ResponseEntityExceptionHandler` and SLF4J logging
+- Service-layer unit testing with JUnit 5 and Mockito
+- Interactive API documentation using Swagger UI with JWT Bearer support
+- MySQL database integration
 
 ## Tech Stack
 
-- **Java 21** & **Spring Boot 4.2.1**
-- **MySQL** & **Spring Data JPA (Hibernate)**
-- **Spring Security** & **JWT** (`jjwt` 0.12.6)
-- **JUnit 5** & **Mockito**
-- **Maven**
+- **Language:** Java 21
+- **Framework:** Spring Boot 4.2.1
+- **Security:** Spring Security & JWT (`jjwt` 0.12.6)
+- **Database:** MySQL
+- **ORM:** Spring Data JPA / Hibernate
+- **Testing:** JUnit 5 & Mockito
+- **Build Tool:** Maven
+- **API Testing:** Postman
+- **API Documentation:** Swagger UI (`springdoc-openapi`)
+- **Version Control:** Git and GitHub
 
 ## Project Structure
 
@@ -25,13 +34,14 @@ booknook/
 ├── src/
 │   ├── main/
 │   │   ├── java/com/hemanth/booknook/
-│   │   │   ├── config/        # JwtAuthFilter, WebSecurityConfig
+│   │   │   ├── config/        # JwtAuthFilter, WebSecurityConfig, OpenApiConfig
 │   │   │   ├── controller/    # Auth, Book, Genre, ReadingList, Review controllers
 │   │   │   ├── entity/        # User, Book, Genre, ReadingList, Review entities
-│   │   │   ├── exception/     # Custom exceptions and global error handler
+│   │   │   ├── exception/     # GlobalExceptionHandler & custom exceptions
 │   │   │   ├── model/         # Request DTOs with validation
 │   │   │   ├── repository/    # Spring Data JPA repositories
-│   │   │   └── service/       # Interfaces, JwtService, and service implementations
+│   │   │   ├── service/       # Interfaces, JwtService, and service implementations
+│   │   │   └── BooknookApplication.java
 │   │   └── resources/
 │   │       └── application.properties
 │   └── test/
@@ -41,10 +51,65 @@ booknook/
 ├── .env.example
 ├── .gitignore
 ├── pom.xml
+├── mvnw
 └── README.md
 ```
 
-## Setup & Running Locally
+## API Endpoints
+
+**Base URL:** `http://localhost:8080`
+
+### Auth (Public)
+| Method | Endpoint | Description |
+| :--- | :--- | :--- |
+| `POST` | `/auth/register` | Register a new user (`READER` role) |
+| `POST` | `/auth/login` | Authenticate and receive a JWT token |
+
+### Books & Genres
+| Method | Endpoint | Access | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/books` | Authenticated | Get all books |
+| `GET` | `/books/{id}` | Authenticated | Get book by ID (includes `averageRating`) |
+| `POST` | `/books` | `ADMIN` | Add a new book |
+| `PUT` | `/books/{id}` | `ADMIN` | Update a book |
+| `DELETE` | `/books/{id}` | `ADMIN` | Delete a book |
+| `GET` | `/genres` | Authenticated | Get all genres |
+| `POST` | `/genres` | `ADMIN` | Add a new genre |
+
+### Reading List (Authenticated)
+| Method | Endpoint | Description |
+| :--- | :--- | :--- |
+| `GET` | `/reading-list` | View the logged-in user's reading list |
+| `PUT` | `/reading-list/{bookId}` | Add or update a book's status (`READING` / `FINISHED`) |
+| `DELETE` | `/reading-list/{bookId}` | Remove a book from the reading list |
+
+### Reviews (Authenticated)
+| Method | Endpoint | Description |
+| :--- | :--- | :--- |
+| `GET` | `/books/{bookId}/reviews` | List all reviews for a book |
+| `POST` | `/books/{bookId}/reviews` | Post a review (1–5 rating; recalculates `averageRating`) |
+
+## Review JSON Example
+
+```json
+{
+  "rating": 5,
+  "comment": "Testing reader access"
+}
+```
+
+## Validation & Error Handling
+
+The application validates incoming requests and handles errors centrally, returning structured JSON responses for:
+- Missing or invalid fields (`400 Bad Request`)
+- Malformed JSON or type mismatches (`400 Bad Request`)
+- Missing or invalid JWT tokens (`401 Unauthorized`)
+- Insufficient role permissions (`403 Forbidden`)
+- Resource not found (`404 Not Found`)
+- Unsupported HTTP methods (`405 Method Not Allowed`)
+- Duplicate resources such as existing genres (`409 Conflict`)
+
+## Setup and Installation
 
 ### 1. Clone the repository
 ```bash
@@ -52,13 +117,13 @@ git clone https://github.com/HemanthYandra/booknook.git
 cd booknook
 ```
 
-### 2. Create the MySQL database
+### 2. Create MySQL database
 ```sql
 CREATE DATABASE booknook;
 ```
 
 ### 3. Configure environment variables
-Copy `.env.example` to `.env` in the project root (next to `pom.xml`) and fill in your local values:
+Copy `.env.example` to `.env` in the project root and fill in your local values:
 
 ```env
 DB_USERNAME=root
@@ -71,59 +136,44 @@ You can generate a strong `JWT_SECRET` using:
 openssl rand -base64 32
 ```
 
-*(Spring Boot loads `.env` automatically via `spring.config.import=optional:file:.env[.properties]`. `.env` is ignored by Git.)*
-
 ### 4. Run the application
 ```bash
-mvn spring-boot:run
+./mvnw spring-boot:run
 ```
-The API will start on `http://localhost:8080`.
+
+The application runs at:
+```text
+http://localhost:8080
+```
 
 ### 5. Promote a user to `ADMIN` (optional)
-New users register with the `READER` role by default. To grant a user `ADMIN` access for adding/editing/deleting books and genres, run this in MySQL and then log in again to get a fresh token:
+New users register with the `READER` role by default. To grant a user `ADMIN` access, run this in MySQL and log in again to get a fresh token:
 
 ```sql
 UPDATE users SET role = 'ADMIN' WHERE email = 'your_email@example.com';
 ```
 
-### 6. Run unit tests
+### 6. Run tests
 ```bash
-mvn test
+./mvnw test
 ```
 
-## API Endpoints
+## Swagger API Documentation
 
-Pass your JWT token in the `Authorization` header for protected endpoints:
+Explore and test the available endpoints using Swagger UI:
 ```text
-Authorization: Bearer <your_token>
+http://localhost:8080/swagger-ui.html
 ```
 
-### Auth (Public)
-| Method | Endpoint         | Description                                  |
-| ------ | ---------------- | -------------------------------------------- |
-| `POST` | `/auth/register` | Register a new user (`READER` role)          |
-| `POST` | `/auth/login`    | Authenticate and receive a JWT token         |
+To test protected endpoints, log in via `POST /auth/login`, copy the JWT token, click **Authorize** at the top right, and paste the token (without the `Bearer ` prefix).
 
-### Books & Genres
-| Method   | Endpoint      | Access        | Description                                      |
-| -------- | ------------- | ------------- | ------------------------------------------------ |
-| `GET`    | `/books`      | Authenticated | List all books                                   |
-| `GET`    | `/books/{id}` | Authenticated | Get a book by ID (includes `averageRating`)      |
-| `POST`   | `/books`      | `ADMIN`       | Add a new book                                   |
-| `PUT`    | `/books/{id}` | `ADMIN`       | Update an existing book                          |
-| `DELETE` | `/books/{id}` | `ADMIN`       | Delete a book                                    |
-| `GET`    | `/genres`     | Authenticated | List all genres                                  |
-| `POST`   | `/genres`     | `ADMIN`       | Add a new genre                                  |
+## Future Improvements
 
-### Reading List (Authenticated)
-| Method   | Endpoint                  | Description                                          |
-| -------- | ------------------------- | ---------------------------------------------------- |
-| `GET`    | `/reading-list`           | View the logged-in user's reading list               |
-| `PUT`    | `/reading-list/{bookId}`  | Add or update a book's status (`READING`/`FINISHED`) |
-| `DELETE` | `/reading-list/{bookId}`  | Remove a book from the reading list                  |
+- Pagination and sorting for book listings
+- Search and filtering by title, author, and genre
+- Containerization with Docker and deployment to a cloud platform
 
-### Reviews (Authenticated)
-| Method | Endpoint                  | Description                                              |
-| ------ | ------------------------- | -------------------------------------------------------- |
-| `GET`  | `/books/{bookId}/reviews` | List all reviews for a book                              |
-| `POST` | `/books/{bookId}/reviews` | Post a review (rating 1–5; recalculates `averageRating`) |
+## Author
+
+**Hemanth Yandra**  
+GitHub: [HemanthYandra](https://github.com/HemanthYandra)
