@@ -16,6 +16,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -101,7 +102,8 @@ public class BookServiceImpl implements BookService {
         Set<String> normalized = genreNames.stream()
                 .filter(name -> name != null && !name.isBlank())
                 .map(String::trim)
-                .collect(Collectors.toSet());
+                .collect(Collectors.toCollection(
+                        () -> new TreeSet<>(String.CASE_INSENSITIVE_ORDER)));
 
         if (normalized.isEmpty()) {
             return new HashSet<>();
