@@ -18,7 +18,7 @@ public class BookModel {
     private String description;
 
     // Pass genre names like ["Fiction", "Sci-Fi"]
-    private Set<String> genres;
+    private Set<@Size(max = 100, message = "Genre name must not exceed 100 characters") String> genres;
 
     public BookModel() {
     }
