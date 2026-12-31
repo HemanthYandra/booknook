@@ -17,7 +17,7 @@ A backend application built using Java, Spring Boot, Spring Data JPA, Spring Sec
 ## Tech Stack
 
 - **Language:** Java 21
-- **Framework:** Spring Boot 3.3.1
+- **Framework:** Spring Boot 4.2.1
 - **Security:** Spring Security & JWT (`jjwt` 0.12.6)
 - **Database:** MySQL
 - **ORM:** Spring Data JPA / Hibernate
